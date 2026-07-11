@@ -177,13 +177,3 @@ node --check static\trainseek.js
 ```
 
 还应检查：`/`、`/results`、`/api/dates`、`/api/stations`、一个已知路线查询、日期切换、加载更多、路线详情、`/api/tickets` 直达/中转/跨日结果和票务故障降级。
-
-## 打包边界
-
-程序部署包输出到：
-
-```text
-D:\my_agent\train_route_web\01_服务器运维_agent\release_packages\train_route_web_deploy.zip
-```
-
-程序包禁止包含 `.env`、真实密钥、数据库密码、数据库 dump、`trainseek_manage`、用户数据、日志、缓存、虚拟环境和 Agent 工作区。车站或车次数据更新必须单独放到 `03_数据采集_agent\db_exports\`。
