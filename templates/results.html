@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v='20260710-speed5') }}">
+</head>
+<body class="results-body">
+  <header class="result-topbar">
+    <a class="back-link" href="{{ url_for('index') }}" aria-label="返回首页">‹</a>
+    <div class="result-title">
+      <strong class="result-route-title">
+        <span data-result-title-start>{{ form.start or "出发地" }}</span>
+        <button class="result-route-swap" type="button" data-result-swap-stations aria-label="交换出发地和目的地">⇄</button>
+        <span data-result-title-end>{{ form.end or "目的地" }}</span>
+      </strong>
+      <span>火车票查询</span>
+    </div>
+    <nav class="result-actions">
+      {% if current_user %}
+        <span class="user-pill">{{ current_user.username }}</span>
+        {% if is_admin %}
+          <a href="{{ url_for('admin_users') }}">管理</a>
+        {% endif %}
+        <form method="post" action="{{ url_for('logout') }}">
+          <button class="link-button" type="submit">退出</button>
+        </form>
+      {% else %}
+        <a href="{{ url_for('login', next=request.full_path) }}">登录</a>
+      {% endif %}
+    </nav>
+  </header>
+
+  <main class="results-page">
+    <form class="result-query-form js-route-form is-filter-collapsed" id="resultQueryForm" method="get" action="{{ url_for('results') }}">
+      <input type="hidden" name="start" value="{{ form.start }}">
+      <input type="hidden" name="end" value="{{ form.end }}">
+      <input type="hidden" name="date" value="{{ form.date }}" data-date-input>
+      <input type="hidden" name="max_total_hours" value="{{ form.max_total_hours }}">
+      <input type="hidden" name="limit" value="40">
+      <input type="hidden" name="offset" value="0" data-route-offset-input>
+      <input type="hidden" name="search_id" value="" data-search-id-input>
+      <input type="hidden" name="start_station_filter_present" value="1">
+      <input type="hidden" name="end_station_filter_present" value="1">
+
+      <div class="date-strip-shell">
+        <button class="date-nav date-nav-prev" type="button" data-date-scroll="-1" aria-label="查看前面的日期">‹</button>
+        <section class="date-strip" aria-label="选择出行日期">
+          {% for date in dates %}
+            <button type="button" class="date-pill {% if form.date == date %}is-active{% endif %}" data-date-option="{{ date }}">
+              <em>{{ ["周一", "周二", "周三", "周四", "周五", "周六", "周日"][date|to_date_weekday] }}</em>
+              <span>{{ date[5:] }}</span>
+            </button>
+          {% endfor %}
+        </section>
+        <button class="date-nav date-nav-next" type="button" data-date-scroll="1" aria-label="查看后面的日期">›</button>
+      </div>
+
+      <div class="result-filter-content" data-result-filter-content>
+        <div class="result-advanced-grid">
+        <label>
+          <span>最早出发</span>
+          <input name="earliest" type="hidden" value="{{ form.earliest }}" data-earliest-input>
+          <button class="time-trigger" type="button" data-time-open>
+            <strong data-selected-time-text>{{ form.earliest }}</strong>
+            <i></i>
+          </button>
+        </label>
+        <label>
+          <span>最大换乘次数</span>
+          <input name="max_transfers" type="number" min="0" max="4" value="{{ form.max_transfers }}">
+        </label>
+        <label>
+          <span>最短换乘等待</span>
+          <input name="min_transfer" type="number" min="0" max="720" value="{{ form.min_transfer }}">
+        </label>
+        <label>
+          <span>最长换乘等待</span>
+          <input name="max_transfer" type="number" min="0" max="1440" value="{{ form.max_transfer }}">
+        </label>
+        </div>
+
+        <div data-station-controls>
+          {% include "_station_match_controls.html" %}
+        </div>
+
+        <section class="result-ai-panel">
+        <label>
+          <span>AI 助手查询</span>
+          <textarea name="ai_prompt" rows="3" placeholder="{{ '例如：到达不晚于20点，只坐动车，不从北京站换乘。' if current_user else '登录后可使用 AI 助手筛选路线。' }}" {% if not current_user %}disabled{% endif %}>{{ form.ai_prompt if current_user else "" }}</textarea>
+        </label>
+        {% if not current_user %}
+          <p class="form-hint ai-login-hint">未登录时只展示普通查询结果；登录后可使用 AI 助手继续筛选。</p>
+        {% endif %}
+        <p class="form-hint" data-time-guard-message hidden></p>
+        <button class="result-ai-submit" type="submit">重新查询</button>
+        </section>
+      </div>
+
+      <div class="result-filter-toggle-row">
+        <button class="result-filter-toggle" type="button" data-result-filter-toggle aria-expanded="false">
+          <span data-result-filter-toggle-text>展开筛选</span>
+        </button>
+      </div>
+
+      <div class="time-layer" data-time-layer hidden>
+        <div class="time-backdrop" data-time-close></div>
+        <section class="time-sheet" role="dialog" aria-modal="true" aria-label="选择时间">
+          <h2>&#36873;&#25321;&#26102;&#38388;</h2>
+          <div class="time-picker" data-time-picker></div>
+          <button class="time-confirm" type="button" data-time-close>&#23436;&#25104;</button>
+        </section>
+      </div>
+    </form>
+
+    <div class="result-dynamic" data-result-dynamic data-auto-load-results="{{ '1' if autoload_results else '0' }}">
+      {% include "_result_dynamic.html" %}
+    </div>
+
+  </main>
+
+  <script src="{{ url_for('static', filename='trainseek.js', v='20260710-speed5') }}"></script>
+</body>
+</html>

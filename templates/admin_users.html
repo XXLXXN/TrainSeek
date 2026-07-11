@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} - TrainSeek</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  <!-- 大区域：管理员页顶部导航。负责返回查询页和退出登录。 -->
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('index') }}">路线车次查询</a>
+    <nav class="top-actions">
+      <a href="{{ url_for('index') }}">返回查询</a>
+      <form method="post" action="{{ url_for('logout') }}">
+        <button class="link-button" type="submit">退出登录</button>
+      </form>
+    </nav>
+  </header>
+
+  <!-- 大区域：用户管理后台。负责展示 trainseek_manage.users 的安全可见字段。 -->
+  <main class="page">
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <h1>用户管理</h1>
+          <p>管理 trainseek_manage.users 中的账号状态。密码不会在后台展示。</p>
+        </div>
+      </div>
+
+      <!-- 分支：启用/禁用操作后的结果提示。 -->
+      {% if message %}
+        <div class="notice">{{ message }}</div>
+      {% endif %}
+
+      <!-- 分支：用户表格。只展示账号、角色、状态和时间，不展示密码哈希。 -->
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>账号</th>
+              <th>角色</th>
+              <th>状态</th>
+              <th>注册时间</th>
+              <th>最后登录</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <!-- 分支：逐个用户渲染一行管理记录。 -->
+            {% for user in users %}
+              <tr>
+                <td>{{ user.id }}</td>
+                <td>{{ user.username }}</td>
+                <td>{{ "管理员" if user.role == "admin" else "用户" }}</td>
+                <td>{{ "启用" if user.is_active else "禁用" }}</td>
+                <td>{{ user.created_at.strftime("%Y-%m-%d %H:%M") if user.created_at else "-" }}</td>
+                <td>{{ user.last_login_at.strftime("%Y-%m-%d %H:%M") if user.last_login_at else "-" }}</td>
+                <td>
+                  <!-- 分支：管理员账号不可禁用，普通用户可切换启用状态。 -->
+                  {% if user.role == "admin" %}
+                    <span class="muted-text">不可禁用</span>
+                  {% else %}
+                    <form method="post" action="{{ url_for('admin_toggle_user', user_id=user.id) }}">
+                      <button class="small-button" type="submit">{{ "禁用" if user.is_active else "启用" }}</button>
+                    </form>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

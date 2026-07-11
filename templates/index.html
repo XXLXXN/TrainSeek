@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body class="home-body">
+  <header class="topbar app-topbar">
+    <a class="brand" href="{{ url_for('index') }}">TrainSeek</a>
+    <span>火车票路线查询</span>
+    <nav class="top-actions">
+      {% if current_user %}
+        <span class="user-pill">{{ current_user.username }}</span>
+        {% if is_admin %}
+          <a href="{{ url_for('admin_users') }}">管理</a>
+        {% endif %}
+        <form method="post" action="{{ url_for('logout') }}">
+          <button class="link-button" type="submit">退出登录</button>
+        </form>
+      {% else %}
+        <a href="{{ url_for('login', next=request.full_path) }}">登录</a>
+        <a href="{{ url_for('register', next=request.full_path) }}">注册</a>
+      {% endif %}
+    </nav>
+  </header>
+
+  <main class="home-page">
+    <section class="ticket-card">
+      <div class="ticket-card-head">
+        <span>火车票</span>
+      </div>
+
+      {% if error %}
+        <div class="notice">{{ error }}</div>
+      {% endif %}
+
+      <form class="home-ticket-form js-route-form" method="get" action="{{ url_for('results') }}" data-available-dates='{{ dates|tojson }}'>
+        <div class="home-stations">
+          <label class="home-station-field">
+            <span>出发地</span>
+            <span class="station-picker" data-station-picker>
+              <input name="start" value="{{ form.start }}" autocomplete="off" required>
+              <span class="station-panel" hidden></span>
+            </span>
+          </label>
+          <button class="station-swap" type="button" data-swap-stations aria-label="交换出发地和目的地">⇄</button>
+          <label class="home-station-field">
+            <span>目的地</span>
+            <span class="station-picker" data-station-picker>
+              <input name="end" value="{{ form.end }}" autocomplete="off" required>
+              <span class="station-panel" hidden></span>
+            </span>
+          </label>
+        </div>
+
+        <label class="home-date-field">
+          <span>出行日期</span>
+          <input name="date" type="hidden" value="{{ form.date }}" data-date-input>
+          <button class="calendar-trigger" type="button" data-calendar-open>
+            <strong data-selected-date-text>{{ form.date[5:] if form.date else "请选择日期" }}</strong>
+            <span>选择日期</span>
+          </button>
+        </label>
+
+        <div class="home-advanced-grid">
+          <label>
+            <span>最早出发</span>
+            <input name="earliest" type="hidden" value="{{ form.earliest }}" data-earliest-input>
+            <button class="time-trigger" type="button" data-time-open>
+              <strong data-selected-time-text>{{ form.earliest }}</strong>
+              <i></i>
+            </button>
+          </label>
+          <label>
+            <span>最大换乘次数</span>
+            <input name="max_transfers" type="number" min="0" max="4" value="{{ form.max_transfers }}">
+          </label>
+          <label>
+            <span>最短换乘等待</span>
+            <input name="min_transfer" type="number" min="0" max="720" value="{{ form.min_transfer }}">
+          </label>
+          <label>
+            <span>最长换乘等待</span>
+            <input name="max_transfer" type="number" min="0" max="1440" value="{{ form.max_transfer }}">
+          </label>
+        </div>
+        <input type="hidden" name="limit" value="40">
+
+        <label class="home-ai-field">
+          <span>AI 助手查询</span>
+          <textarea name="ai_prompt" rows="3" placeholder="{{ '例如：今天出发，到达不晚于20点，只坐动车，不从北京站换乘。' if current_user else '登录后可使用 AI 助手筛选路线。' }}" {% if not current_user %}disabled{% endif %}>{{ form.ai_prompt if current_user else "" }}</textarea>
+        </label>
+        {% if not current_user %}
+          <p class="form-hint ai-login-hint">未登录也可以查询火车票；登录后可使用 AI 助手理解你的自然语言需求。</p>
+        {% endif %}
+
+        <input name="max_total_hours" type="hidden" value="{{ form.max_total_hours }}">
+        <p class="form-hint" data-time-guard-message hidden></p>
+
+        <button class="primary-search-button" type="submit">火车票查询</button>
+
+        <div class="calendar-layer" data-calendar-layer hidden>
+          <div class="calendar-backdrop" data-calendar-close></div>
+          <section class="calendar-sheet" role="dialog" aria-modal="true" aria-label="选择日期">
+            <button class="calendar-close" type="button" data-calendar-close aria-label="关闭日期选择">×</button>
+            <h2>选择日期</h2>
+            <div class="calendar-weekdays">
+              <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+            </div>
+            <div class="calendar-months" data-calendar-months></div>
+          </section>
+        </div>
+
+        <div class="time-layer" data-time-layer hidden>
+          <div class="time-backdrop" data-time-close></div>
+          <section class="time-sheet" role="dialog" aria-modal="true" aria-label="选择时间">
+            <h2>&#36873;&#25321;&#26102;&#38388;</h2>
+            <div class="time-picker" data-time-picker></div>
+            <button class="time-confirm" type="button" data-time-close>&#23436;&#25104;</button>
+          </section>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='trainseek.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<article class="route-card" data-availability-candidate hidden>
+  <script type="application/json" class="route-payload">{{ route.detail_payload|tojson }}</script>
+  <button class="route-head route-toggle" type="button" aria-expanded="false">
+    <div class="route-overview">
+      <div class="route-endpoint route-start">
+        <strong class="route-time">
+          <b>{{ route.depart_time_main }}</b>
+          {% if route.depart_day_text %}<em>{{ route.depart_day_text }}</em>{% endif %}
+        </strong>
+        <span>{{ route.legs[0].from_station }}</span>
+      </div>
+      <div class="route-mid">
+        <span class="route-duration">{{ route.total_text }}</span>
+        {% if route.transfer_summary %}
+          <div class="route-connection-mark">
+            <strong>转{% if route.transfer_summary|length > 1 %}{{ route.transfer_summary|length }}次{% endif %}</strong>
+            <i></i>
+          </div>
+          <div class="route-transfer-waits">
+            {% for transfer in route.transfer_summary %}
+              <span>停{{ transfer.wait_text }}</span>
+            {% endfor %}
+          </div>
+          {% if route.variant_count > 1 %}
+            <span class="route-variant-cue">含 {{ route.variant_count }} 个换乘方案</span>
+          {% endif %}
+        {% else %}
+          <div class="route-connection-mark is-direct"><i></i></div>
+          <div class="route-transfer-waits"><span>直达</span></div>
+        {% endif %}
+      </div>
+      <div class="route-endpoint route-end">
+        <strong class="route-time">
+          <b>{{ route.arrive_time_main }}</b>
+          {% if route.arrive_day_text %}<em>{{ route.arrive_day_text }}</em>{% endif %}
+        </strong>
+        <div class="route-end-label">
+          <span class="route-station-name">{{ route.legs[-1].to_station }}</span>
+          <span class="detail-cue">详情</span>
+        </div>
+      </div>
+      <div class="route-ticket-price is-loading" data-ticket-price-block>
+        <strong><span data-ticket-total-price>--</span><small data-ticket-price-suffix></small></strong>
+        <span data-ticket-price-note>余票待查询</span>
+      </div>
+      <div class="route-ticket-summary is-loading" data-ticket-summary aria-live="polite">
+        {% for leg in route.legs %}
+          <span class="ticket-segment-summary is-pending">
+            <i class="ticket-segment-index">{{ loop.index }}</i>
+            <strong>{{ leg.train_code_alias_text }}</strong>
+            <em>待查询</em>
+          </span>
+        {% endfor %}
+      </div>
+    </div>
+  </button>
+  <div class="route-detail" data-route-detail>
+    <p class="detail-empty">点击后加载详细运行路线图。</p>
+  </div>
+</article>

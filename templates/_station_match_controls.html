@@ -1,0 +1,54 @@
+<section class="result-summary-controls">
+  <button class="station-match-card" type="button" data-station-panel-toggle="start">
+    <span>起点匹配</span>
+    <strong>{{ result.start_station_count }} 站</strong>
+    {% if result.selected_start_station_count != result.start_station_count %}
+      <em>已选 {{ result.selected_start_station_count }} 站</em>
+    {% endif %}
+  </button>
+  <button class="station-match-card" type="button" data-station-panel-toggle="end">
+    <span>终点匹配</span>
+    <strong>{{ result.end_station_count }} 站</strong>
+    {% if result.selected_end_station_count != result.end_station_count %}
+      <em>已选 {{ result.selected_end_station_count }} 站</em>
+    {% endif %}
+  </button>
+</section>
+
+<section class="station-select-panel" data-station-panel="start" hidden>
+  <div class="station-select-head">
+    <strong>选择起点站</strong>
+    <label class="station-select-all">
+      <input type="checkbox" data-station-select-all="start">
+      <span>全选</span>
+    </label>
+    <span>{{ result.selected_start_station_count }} / {{ result.start_station_count }} 站</span>
+  </div>
+  <div class="station-check-grid">
+    {% for station in result.all_start_stations %}
+      <label>
+        <input form="resultQueryForm" type="checkbox" name="start_station_filter" value="{{ station }}" {% if station in result.start_stations %}checked{% endif %}>
+        <span>{{ station }}</span>
+      </label>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="station-select-panel" data-station-panel="end" hidden>
+  <div class="station-select-head">
+    <strong>选择终点站</strong>
+    <label class="station-select-all">
+      <input type="checkbox" data-station-select-all="end">
+      <span>全选</span>
+    </label>
+    <span>{{ result.selected_end_station_count }} / {{ result.end_station_count }} 站</span>
+  </div>
+  <div class="station-check-grid">
+    {% for station in result.all_end_stations %}
+      <label>
+        <input form="resultQueryForm" type="checkbox" name="end_station_filter" value="{{ station }}" {% if station in result.end_stations %}checked{% endif %}>
+        <span>{{ station }}</span>
+      </label>
+    {% endfor %}
+  </div>
+</section>
