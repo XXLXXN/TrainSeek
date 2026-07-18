@@ -17,6 +17,10 @@
   box-sizing: border-box;
 }
 
+#root {
+  display: contents;
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -3619,4 +3623,818 @@ body .route-card {
 
 :is(.station-swap, .calendar-close, .time-trigger i, .user-pill, .transfer-chip, .direct-chip, .rail-node) {
   border-radius: 999px !important;
+}
+
+/* Responsive card and typography polish. The existing palette and page background stay unchanged. */
+:root {
+  --blue: var(--accent);
+  --text: var(--ink);
+  --card-radius: 8px;
+  --control-radius: 8px;
+  --card-border: rgba(216, 222, 232, 0.92);
+  --card-shadow: 0 12px 30px rgba(36, 60, 96, 0.09);
+  --soft-shadow: 0 6px 18px rgba(36, 60, 96, 0.07);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+:is(h1, h2, h3, h4, p, span, strong, em, label, input, select, textarea, button, a, th, td) {
+  letter-spacing: 0;
+}
+
+:is(input, select, textarea, button) {
+  font-family: inherit;
+}
+
+h1 {
+  margin-bottom: 8px;
+  font-size: 26px;
+  line-height: 1.25;
+}
+
+p {
+  line-height: 1.6;
+}
+
+.topbar {
+  min-height: 60px;
+  padding-right: 24px;
+  padding-left: 24px;
+}
+
+.brand {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.topbar > span {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.top-actions a,
+.result-actions a,
+.link-button,
+.small-button {
+  border-radius: var(--control-radius) !important;
+  font-weight: 700;
+}
+
+:is(.panel, .notice, .ticket-card, .auth-card, .route-card, .result-filter-content, .result-advanced-grid, .result-ai-panel, .station-panel, .station-select-panel, .calendar-sheet, .time-sheet, .route-limit-menu) {
+  border-radius: var(--card-radius) !important;
+}
+
+:is(input, select, textarea, button, .station-match-card, .route-limit-card, .date-pill, .calendar-day, .time-trigger, .route-limit-trigger, .time-confirm, .result-filter-toggle, .primary-search-button, .result-ai-submit, .form-hint) {
+  border-radius: var(--control-radius) !important;
+}
+
+.home-page {
+  width: min(780px, 100%);
+  padding: 32px 20px 44px;
+}
+
+.ticket-card {
+  width: min(680px, 100%);
+  border: 1px solid var(--card-border);
+  padding: 28px;
+  box-shadow: var(--card-shadow);
+}
+
+.ticket-card-head {
+  margin-bottom: 18px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.home-ticket-form {
+  gap: 16px;
+}
+
+.home-station-field,
+.home-date-field,
+.home-ai-field,
+.result-ai-panel label,
+.home-advanced-grid label,
+.result-advanced-grid label {
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.home-station-field input {
+  min-height: 56px;
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+.station-swap {
+  width: 42px;
+  height: 42px;
+  min-height: 42px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.07);
+}
+
+.home-date-field select,
+.calendar-trigger {
+  min-height: 52px;
+  font-size: 25px;
+  line-height: 1.2;
+}
+
+.calendar-trigger span {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.home-advanced-grid,
+.result-advanced-grid {
+  gap: 10px;
+}
+
+.home-advanced-grid input,
+.home-advanced-grid select,
+.result-advanced-grid input,
+.time-trigger {
+  min-height: 46px;
+  padding: 8px 11px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.time-trigger strong {
+  font-size: 17px;
+}
+
+.home-ai-field textarea,
+.result-ai-panel textarea {
+  min-height: 88px;
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.form-hint {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.primary-search-button,
+.result-ai-submit {
+  min-height: 52px;
+  font-size: 18px;
+  font-weight: 800;
+  box-shadow: 0 10px 20px rgba(22, 135, 255, 0.18);
+}
+
+.station-panel {
+  border-color: var(--card-border);
+  box-shadow: 0 18px 38px rgba(36, 60, 96, 0.14);
+}
+
+.results-page {
+  width: min(1080px, 100%);
+  padding-right: 20px;
+  padding-bottom: 36px;
+  padding-left: 20px;
+}
+
+.result-topbar {
+  min-height: 60px;
+  padding: 7px 20px;
+}
+
+.result-title strong {
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.result-title > span {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.result-query-form {
+  margin-right: -20px;
+  margin-left: -20px;
+  padding-right: 20px;
+  padding-left: 20px;
+}
+
+.result-filter-content {
+  gap: 12px;
+  padding: 16px;
+  border-color: var(--card-border);
+  box-shadow: var(--soft-shadow);
+}
+
+.result-advanced-grid {
+  margin-bottom: 0;
+  padding: 12px;
+  border: 1px solid #e7edf6;
+  background: #fbfdff;
+  box-shadow: none;
+}
+
+.result-ai-panel {
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #e7edf6;
+  box-shadow: none;
+}
+
+.result-ai-submit {
+  min-height: 46px;
+  font-size: 16px;
+}
+
+.result-summary-controls {
+  grid-auto-rows: 68px;
+  gap: 10px;
+}
+
+.station-match-card,
+.route-limit-card {
+  padding: 10px 12px;
+  border-color: var(--card-border);
+}
+
+.station-match-card > span,
+.route-limit-card > span {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.station-match-card strong {
+  font-size: 16px;
+}
+
+.date-nav,
+.date-pill,
+.result-filter-toggle {
+  box-shadow: 0 5px 14px rgba(38, 74, 120, 0.06);
+}
+
+.date-pill {
+  min-height: 42px;
+  padding: 4px 8px;
+}
+
+.date-pill span {
+  font-size: 15px;
+}
+
+.date-pill em {
+  margin-bottom: 2px;
+  font-size: 10px;
+}
+
+.results {
+  gap: 12px;
+}
+
+.result-list-status,
+.result-loading-shell {
+  border-radius: var(--card-radius);
+  border-color: var(--card-border);
+  box-shadow: 0 4px 14px rgba(36, 60, 96, 0.05);
+}
+
+body .route-card {
+  border-color: #e7e9ec;
+  border-radius: var(--card-radius) !important;
+  box-shadow: 0 5px 18px rgba(29, 29, 31, 0.055);
+}
+
+.route-head {
+  padding: 18px 20px;
+  border-radius: var(--card-radius) var(--card-radius) 0 0 !important;
+}
+
+.route-card:not(.is-open) .route-head {
+  border-radius: var(--card-radius) !important;
+}
+
+.route-overview {
+  grid-template-columns: minmax(132px, 1fr) minmax(190px, 1.2fr) minmax(132px, 1fr) minmax(100px, 0.68fr);
+  gap: 16px;
+  padding: 0 58px 0 12px;
+}
+
+.route-endpoint strong {
+  font-size: 31px;
+  line-height: 1.05;
+}
+
+.route-time em {
+  font-size: 13px;
+}
+
+.route-endpoint span {
+  margin-top: 7px;
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+.route-mid {
+  gap: 6px;
+}
+
+.route-duration {
+  font-size: 14px;
+}
+
+.route-transfer-waits {
+  gap: 6px 10px;
+  font-size: 13px;
+}
+
+.route-ticket-price strong {
+  font-size: 25px;
+}
+
+.route-ticket-summary {
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1px solid #efefe9;
+}
+
+.ticket-segment-summary {
+  padding: 0 12px;
+}
+
+.route-detail {
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.route-card.is-open .route-detail {
+  border-radius: 0 0 var(--card-radius) var(--card-radius) !important;
+}
+
+.calendar-sheet {
+  width: min(720px, calc(100% - 32px));
+  padding: 24px 24px 30px;
+}
+
+.calendar-sheet h2 {
+  margin-bottom: 20px;
+  font-size: 24px;
+}
+
+.calendar-weekdays {
+  font-size: 16px;
+}
+
+.calendar-month h3 {
+  font-size: 22px;
+}
+
+.calendar-day {
+  min-height: 68px;
+}
+
+.calendar-day strong {
+  font-size: 22px;
+}
+
+.time-sheet {
+  padding: 20px;
+}
+
+.auth-page {
+  padding-top: 52px;
+}
+
+.auth-card {
+  width: min(440px, 100%);
+  padding: 28px;
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
+}
+
+.auth-card h1,
+.section-head h1 {
+  font-size: 24px;
+}
+
+.auth-card > p,
+.section-head p {
+  font-size: 14px;
+}
+
+.auth-form {
+  gap: 16px;
+}
+
+.auth-form input {
+  min-height: 46px;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 12px 10px;
+  font-size: 14px;
+}
+
+.admin-table th {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+@media (max-width: 900px) {
+  .results-page {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .result-query-form {
+    margin-right: -14px;
+    margin-left: -14px;
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .route-head {
+    padding: 16px 14px;
+  }
+
+  .route-overview {
+    grid-template-columns: minmax(104px, 1fr) minmax(160px, 1.15fr) minmax(104px, 1fr) minmax(82px, 0.7fr);
+    gap: 10px;
+    padding: 0 52px 0 6px;
+  }
+
+  .route-endpoint strong {
+    font-size: 27px;
+  }
+
+  .route-endpoint span {
+    font-size: 14px;
+  }
+
+  .route-ticket-price strong {
+    font-size: 22px;
+  }
+}
+
+@media (max-width: 620px) {
+  body {
+    font-size: 14px;
+  }
+
+  .topbar {
+    align-items: center;
+    flex-direction: row;
+    min-height: 56px;
+    padding: 8px 14px;
+  }
+
+  .top-actions {
+    margin-left: auto;
+  }
+
+  .app-topbar {
+    min-height: 64px;
+    padding: 8px 14px;
+  }
+
+  .app-topbar .brand {
+    font-size: 18px;
+  }
+
+  .home-page {
+    padding: 12px 12px 24px;
+  }
+
+  .ticket-card {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+    padding: 18px;
+  }
+
+  .ticket-card-head {
+    margin-bottom: 12px;
+    font-size: 14px;
+  }
+
+  .home-ticket-form {
+    gap: 12px;
+  }
+
+  .home-stations {
+    grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .home-station-field input {
+    min-height: 46px;
+    font-size: 21px;
+  }
+
+  .station-swap {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    font-size: 20px;
+  }
+
+  .home-date-field select,
+  .calendar-trigger {
+    min-height: 44px;
+    font-size: 21px;
+  }
+
+  .home-advanced-grid,
+  .result-advanced-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .home-advanced-grid input,
+  .home-advanced-grid .time-trigger,
+  .result-advanced-grid input,
+  .result-advanced-grid .time-trigger {
+    min-height: 42px;
+    font-size: 14px;
+  }
+
+  .home-advanced-grid .time-trigger strong,
+  .result-advanced-grid .time-trigger strong {
+    font-size: 16px;
+  }
+
+  .home-ai-field textarea {
+    min-height: 72px;
+    font-size: 13px;
+  }
+
+  .primary-search-button {
+    min-height: 48px;
+    font-size: 17px;
+  }
+
+  .results-body {
+    --result-topbar-height: 48px;
+  }
+
+  .result-topbar {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    min-height: 48px;
+    padding: 4px 10px;
+  }
+
+  .back-link {
+    font-size: 30px;
+  }
+
+  .result-title strong {
+    font-size: 16px;
+  }
+
+  .result-title > span {
+    font-size: 9px;
+  }
+
+  .results-page {
+    padding: 0 8px 24px;
+  }
+
+  .result-query-form {
+    margin: 0 -8px 8px;
+    padding: 0 8px 6px;
+  }
+
+  .date-pill {
+    flex-basis: calc((100% - 18px) / 4);
+    min-width: calc((100% - 18px) / 4);
+    min-height: 38px;
+    padding: 3px 6px;
+  }
+
+  .date-pill span {
+    font-size: 14px;
+  }
+
+  .result-filter-content {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .result-advanced-grid,
+  .result-ai-panel {
+    padding: 10px;
+  }
+
+  .result-summary-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 62px;
+    gap: 8px;
+  }
+
+  .station-match-card {
+    padding: 8px 9px;
+  }
+
+  .station-match-card > span,
+  .station-match-card strong {
+    font-size: 14px;
+  }
+
+  .station-match-card::after {
+    padding: 3px 6px;
+    font-size: 10px;
+  }
+
+  .route-head {
+    padding: 12px 10px;
+  }
+
+  .route-overview {
+    grid-template-columns: minmax(64px, 0.82fr) minmax(108px, 1.36fr) minmax(64px, 0.82fr);
+    gap: 6px;
+    padding: 0;
+  }
+
+  .route-endpoint strong {
+    font-size: 22px;
+  }
+
+  .route-time em {
+    font-size: 10px;
+  }
+
+  .route-endpoint span {
+    margin-top: 5px;
+    font-size: 13px;
+    line-height: 1.15;
+  }
+
+  .route-mid {
+    gap: 4px;
+  }
+
+  .route-duration {
+    font-size: 12px;
+  }
+
+  .route-connection-mark strong {
+    font-size: 11px;
+  }
+
+  .flow-train,
+  .flow-transfer {
+    font-size: 10px;
+  }
+
+  .route-transfer-waits {
+    gap: 3px 6px;
+    font-size: 11px;
+  }
+
+  .route-ticket-summary {
+    padding-top: 8px;
+    font-size: 11px;
+  }
+
+  .route-ticket-price {
+    padding-top: 8px;
+  }
+
+  .route-ticket-price strong {
+    font-size: 20px;
+  }
+
+  .route-ticket-price > span {
+    font-size: 9px;
+  }
+
+  .ticket-segment-summary {
+    gap: 4px;
+    padding: 0 8px;
+  }
+
+  .ticket-segment-summary strong,
+  .ticket-segment-summary span,
+  .ticket-segment-summary em {
+    font-size: 11px;
+  }
+
+  .calendar-layer {
+    padding: 12px 0 24px;
+  }
+
+  .calendar-sheet {
+    width: calc(100% - 20px);
+    padding: 20px 14px 24px;
+  }
+
+  .calendar-sheet h2 {
+    margin: 0 44px 16px;
+    font-size: 21px;
+  }
+
+  .calendar-close {
+    top: 14px;
+    right: 14px;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    font-size: 25px;
+  }
+
+  .calendar-weekdays {
+    margin-bottom: 10px;
+    font-size: 13px;
+  }
+
+  .calendar-grid {
+    gap: 5px 3px;
+  }
+
+  .calendar-day,
+  .calendar-day.is-blank {
+    min-height: 52px;
+  }
+
+  .calendar-day strong {
+    font-size: 17px;
+  }
+
+  .calendar-day span {
+    margin-top: 3px;
+    font-size: 10px;
+  }
+
+  .auth-page {
+    padding: 28px 14px;
+  }
+
+  .auth-card {
+    padding: 20px;
+  }
+
+  .auth-card h1,
+  .section-head h1 {
+    font-size: 22px;
+  }
+
+  .page {
+    padding: 14px;
+  }
+
+  .panel {
+    padding: 16px;
+  }
+
+  .admin-table th,
+  .admin-table td {
+    padding: 10px 8px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 380px) {
+  .ticket-card {
+    padding: 15px;
+  }
+
+  .home-station-field input {
+    font-size: 18px;
+  }
+
+  .home-date-field select,
+  .calendar-trigger {
+    font-size: 19px;
+  }
+
+  .route-overview {
+    grid-template-columns: minmax(58px, 0.8fr) minmax(96px, 1.35fr) minmax(58px, 0.8fr);
+    gap: 4px;
+  }
+
+  .route-endpoint strong {
+    font-size: 20px;
+  }
+
+  .route-endpoint span {
+    font-size: 12px;
+  }
+
+  .flow-train,
+  .flow-transfer {
+    font-size: 9px;
+  }
 }

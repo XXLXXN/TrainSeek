@@ -2346,15 +2346,45 @@ def perform_search(args):
     return call_internal_tool("search_routes", args)
 
 
-@app.context_processor
-def inject_auth_state():
-    # 模板全局登录状态：
-    # 负责让所有 Jinja 页面都能直接使用 current_user 和 is_admin。
-    user = current_user()
+def frontend_datetime(value):
+    return value.strftime("%Y-%m-%d %H:%M") if value else None
+
+
+def frontend_urls(next_url=None):
+    next_url = next_url if next_url is not None else request.full_path
     return {
-        "current_user": user,
-        "is_admin": is_admin_user(user),
+        "home": url_for("index"),
+        "results": url_for("results"),
+        "login": url_for("login", next=next_url),
+        "register": url_for("register", next=next_url),
+        "logout": url_for("logout"),
+        "adminUsers": url_for("admin_users"),
     }
+
+
+def render_react_page(page, document_title, body_class="", user=None, next_url=None, **data):
+    bootstrap = {
+        "page": page,
+        "documentTitle": document_title,
+        "bodyClass": body_class,
+        "currentUser": {"username": user["username"]} if user else None,
+        "isAdmin": is_admin_user(user),
+        "urls": frontend_urls(next_url),
+        "assets": {
+            "legacyJs": (
+                url_for("static", filename="trainseek.js", v="20260718-ui1")
+                if page in ("home", "results")
+                else None
+            ),
+        },
+        **data,
+    }
+    return render_template(
+        "react_app.html",
+        bootstrap=bootstrap,
+        body_class=body_class,
+        document_title=document_title,
+    )
 
 
 @app.route("/", methods=["GET"])
@@ -2370,9 +2400,11 @@ def index():
         dates = []
         error = f"????????{exc}"
 
-    return render_template(
-        "index.html",
-        title=APP_TITLE,
+    return render_react_page(
+        "home",
+        APP_TITLE,
+        body_class="home-body",
+        user=current_user(),
         form=empty_form(dates),
         dates=dates,
         error=error,
@@ -2405,14 +2437,18 @@ def results():
     else:
         error = "????????????"
 
-    return render_template(
-        "results.html",
-        title=APP_TITLE,
+    dynamic_html = render_template("_result_dynamic.html", result=result, error=error)
+    station_controls_html = render_template("_station_match_controls.html", result=result)
+    return render_react_page(
+        "results",
+        APP_TITLE,
+        body_class="results-body",
+        user=user,
         form=form,
         dates=dates,
-        result=result,
-        error=error,
-        autoload_results=autoload_results,
+        dynamicHtml=dynamic_html,
+        stationControlsHtml=station_controls_html,
+        autoloadResults=autoload_results,
     )
 
 
@@ -2441,7 +2477,14 @@ def login():
             update_last_login(user["id"])
             login_user(user)
             return redirect(next_url)
-    return render_template("auth.html", mode="login", title="登录", error=error, next_url=next_url)
+    return render_react_page(
+        "auth",
+        "登录 - TrainSeek",
+        mode="login",
+        error=error,
+        nextUrl=next_url,
+        next_url=next_url,
+    )
 
 
 @app.route("/register", methods=["GET", "POST"])
@@ -2473,7 +2516,14 @@ def register():
             if user:
                 login_user(user)
                 return redirect(next_url)
-    return render_template("auth.html", mode="register", title="注册", error=error, next_url=next_url)
+    return render_react_page(
+        "auth",
+        "注册 - TrainSeek",
+        mode="register",
+        error=error,
+        nextUrl=next_url,
+        next_url=next_url,
+    )
 
 
 @app.route("/logout", methods=["POST"])
@@ -2492,8 +2542,25 @@ def admin_users():
     if not is_admin_user(user):
         abort(403)
     message = request.args.get("message")
-    users = list_manage_users()
-    return render_template("admin_users.html", title="用户管理", users=users, message=message)
+    users = [
+        {
+            "id": item["id"],
+            "username": item["username"],
+            "role": item["role"],
+            "is_active": item["is_active"],
+            "created_at": frontend_datetime(item.get("created_at")),
+            "last_login_at": frontend_datetime(item.get("last_login_at")),
+            "toggle_url": url_for("admin_toggle_user", user_id=item["id"]),
+        }
+        for item in list_manage_users()
+    ]
+    return render_react_page(
+        "adminUsers",
+        "用户管理 - TrainSeek",
+        user=user,
+        users=users,
+        message=message,
+    )
 
 
 @app.route("/admin/users/<int:user_id>/toggle", methods=["POST"])

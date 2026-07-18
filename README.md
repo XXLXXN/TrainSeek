@@ -1,8 +1,8 @@
 # TrainSeek 火车路线查询网站
 
-更新时间：2026-07-10
+更新时间：2026-07-15
 
-TrainSeek 是一个基于 Flask、PostgreSQL、Jinja、CSS 和原生 JavaScript 的火车路线查询网站。网站支持直达与同站换乘路线、同车别名、完整运行路线图、12306 实时余票与票价、登录系统和登录后的 AI 自然语言二级筛选。
+TrainSeek 是一个基于 Flask、PostgreSQL、React、Vite 和 CSS 的火车路线查询网站。网站支持直达与同站换乘路线、同车别名、完整运行路线图、12306 实时余票与票价、登录系统和登录后的 AI 自然语言二级筛选。
 
 ## 源码目录
 
@@ -14,6 +14,8 @@ D:\my_agent\train_route_web\02_网页开发_agent\website_source\
 
 ```powershell
 Set-Location D:\my_agent\train_route_web\02_网页开发_agent\website_source
+npm --prefix frontend install
+npm --prefix frontend run build
 python app.py
 ```
 
@@ -29,7 +31,7 @@ http://127.0.0.1:5056
 python -m pip install -r requirements.txt
 ```
 
-主要依赖：Flask、Gunicorn、psycopg2-binary、Requests。
+主要后端依赖：Flask、Gunicorn、psycopg2-binary、Requests。前端依赖在 `frontend/package.json` 中维护。
 
 ## 核心文件
 
@@ -39,9 +41,13 @@ ai_assistant.py           DeepSeek 接入和确定性 AI 筛选规则
 db_index_maintenance.py   每日车次表和车站表索引维护
 ticket_service.py         12306 实时余票、票价和可售车次适配器
 wsgi.py                   线上 WSGI 入口
-templates/                页面和局部响应模板
+frontend/src/             React 页面、组件和入口
+frontend/vite.config.js   React 构建配置
+templates/react_app.html  Flask 注入 React 启动数据的页面容器
+templates/_*.html         结果列表和路线详情的局部响应模板
+static/react/             Vite 生成的 React 浏览器资源
 static/styles.css         全站样式
-static/trainseek.js       页面交互和局部刷新
+static/trainseek.js       与现有 DOM 协议兼容的查询交互和局部刷新
 ```
 
 ## 数据库
@@ -58,6 +64,16 @@ trainseek_manage.users
 - `train_station_base`：车站名称、城市和拼音目录。
 - `train_schedule`：每日车次、同车分组和完整停靠时刻。
 - `trainseek_manage`：用户、管理员和登录状态，禁止放入程序部署包。
+
+本地 PostgreSQL 服务和三个数据库已存在时，可直接从 `data_base` 导入今天及未来日期：
+
+```powershell
+python scripts\bootstrap_database.py --replace
+```
+
+脚本会从 12306 官方车站目录建立 `stations_55`，流式导入配对的 `trains_YYYYMMDD.csv` 与
+`train_stops_YYYYMMDD.csv`，创建查询索引并初始化 `trainseek_manage.users`。需要导入历史日期时增加
+`--all-dates`。
 
 路线中转目前只支持同一车站内换乘，不生成同城跨站换乘。
 
@@ -174,6 +190,8 @@ TICKET_RATE_LIMIT_PER_MINUTE
 ```powershell
 python -m py_compile app.py ai_assistant.py wsgi.py db_index_maintenance.py ticket_service.py
 node --check static\trainseek.js
+npm --prefix frontend test
+npm --prefix frontend run build
 ```
 
 还应检查：`/`、`/results`、`/api/dates`、`/api/stations`、一个已知路线查询、日期切换、加载更多、路线详情、`/api/tickets` 直达/中转/跨日结果和票务故障降级。
