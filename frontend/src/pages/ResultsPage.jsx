@@ -1,129 +1,200 @@
-import { TimePickerLayer } from "../components/Pickers.jsx";
-import { ResultSessionActions } from "../components/SessionActions.jsx";
+import { ArrowLeft, ArrowRight, CalendarDays, CircleAlert, LoaderCircle, RefreshCw, Sparkles, TrainFront } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { AppHeader } from "../components/AppHeader.jsx";
+import { RouteCard } from "../components/RouteCard.jsx";
+import { SearchForm } from "../components/SearchForm.jsx";
+import { StationFilters } from "../components/StationFilters.jsx";
+import { requestJson, routeSearchParams } from "../lib/api.js";
+import { scanTicketAvailability } from "../lib/tickets.js";
+
+const PAGE_SIZE = 10;
+const CANDIDATE_SIZE = 40;
 const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
 function weekday(dateText) {
   return WEEKDAYS[new Date(`${dateText}T00:00:00`).getDay()];
 }
 
+function mergeEntries(existing, incoming) {
+  const map = new Map(existing.map((entry) => [entry.key, entry]));
+  incoming.forEach((entry) => map.set(entry.key, entry));
+  return [...map.values()];
+}
+
 export function ResultsPage({ bootstrap }) {
-  const {
-    autoloadResults,
-    currentUser,
-    dates,
-    dynamicHtml,
-    form,
-    isAdmin,
-    stationControlsHtml,
-    urls
-  } = bootstrap;
+  const { autoloadResults, currentUser, dates, error: bootstrapError, form: initialForm, isAdmin, urls } = bootstrap;
+  const [form, setForm] = useState(initialForm);
+  const [result, setResult] = useState(null);
+  const [entries, setEntries] = useState([]);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [phase, setPhase] = useState(autoloadResults ? "searching" : "idle");
+  const [error, setError] = useState(bootstrapError || "");
+  const [ticketError, setTicketError] = useState("");
+  const [scanProgress, setScanProgress] = useState({ done: 0, total: 0 });
+  const [lastPage, setLastPage] = useState(null);
+  const abortRef = useRef(null);
+  const dateRailRef = useRef(null);
+
+  const scanPage = useCallback(async (page, signal, baseEntries = []) => {
+    if (!page.routes?.length) return { entries: baseEntries, ticketError: "" };
+    setPhase("tickets");
+    const scanned = await scanTicketAvailability(
+      page.routes,
+      page.depart_date,
+      signal,
+      (partial, done, total) => {
+        setScanProgress({ done, total });
+        setEntries(mergeEntries(baseEntries, partial));
+      }
+    );
+    const merged = mergeEntries(baseEntries, scanned.entries);
+    setEntries(merged);
+    if (scanned.error) setTicketError(scanned.error);
+    return { entries: merged, ticketError: scanned.error };
+  }, []);
+
+  const fetchMoreCandidates = useCallback(async (page, activeForm, signal) => {
+    const params = routeSearchParams(activeForm, page.returned_count || 0, CANDIDATE_SIZE);
+    params.set("search_id", page.search_id || "");
+    return requestJson(`/api/search_more?${params}`, { signal });
+  }, []);
+
+  const search = useCallback(async (nextForm, updateUrl = true) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setForm(nextForm);
+    setEntries([]);
+    setResult(null);
+    setLastPage(null);
+    setVisibleCount(PAGE_SIZE);
+    setError("");
+    setTicketError("");
+    setScanProgress({ done: 0, total: 0 });
+    setPhase("searching");
+
+    const params = routeSearchParams(nextForm, 0, CANDIDATE_SIZE);
+    if (updateUrl) window.history.replaceState({}, "", `${urls.results}?${params}`);
+    try {
+      let page = await requestJson(`/api/search?${params}`, { signal: controller.signal });
+      setResult(page);
+      let collected = [];
+      while (!controller.signal.aborted) {
+        const scanned = await scanPage(page, controller.signal, collected);
+        collected = scanned.entries;
+        setLastPage(page);
+        if (collected.length >= PAGE_SIZE || !page.has_more || scanned.ticketError) break;
+        page = await fetchMoreCandidates(page, nextForm, controller.signal);
+      }
+      if (!controller.signal.aborted) setPhase("ready");
+    } catch (requestError) {
+      if (requestError.name !== "AbortError") {
+        setError(requestError.message);
+        setPhase("error");
+      }
+    }
+  }, [fetchMoreCandidates, scanPage, urls.results]);
+
+  useEffect(() => {
+    if (autoloadResults) search(initialForm, false);
+    return () => abortRef.current?.abort();
+  }, []); // Initial bootstrap query runs once.
+
+  useEffect(() => {
+    const activeDate = dateRailRef.current?.querySelector(`[data-date="${form.date}"]`);
+    activeDate?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+  }, [form.date]);
+
+  async function loadMore() {
+    const target = visibleCount + PAGE_SIZE;
+    if (entries.length >= target || !lastPage?.has_more) {
+      setVisibleCount(target);
+      return;
+    }
+    const controller = abortRef.current || new AbortController();
+    setPhase("tickets");
+    try {
+      let page = lastPage;
+      let collected = entries;
+      while (collected.length < target && page.has_more) {
+        page = await fetchMoreCandidates(page, form, controller.signal);
+        const scanned = await scanPage(page, controller.signal, collected);
+        collected = scanned.entries;
+        setLastPage(page);
+        if (scanned.ticketError) break;
+      }
+      setVisibleCount(target);
+      setPhase("ready");
+    } catch (requestError) {
+      if (requestError.name !== "AbortError") {
+        setTicketError(requestError.message);
+        setPhase("ready");
+      }
+    }
+  }
+
+  const shown = entries.slice(0, visibleCount);
+  const canLoadMore = entries.length > visibleCount || lastPage?.has_more;
 
   return (
     <>
-      <header className="result-topbar">
-        <a className="back-link" href={urls.home} aria-label="返回首页">‹</a>
-        <div className="result-title">
-          <strong className="result-route-title">
-            <span data-result-title-start>{form.start || "出发地"}</span>
-            <button className="result-route-swap" type="button" data-result-swap-stations aria-label="交换出发地和目的地">⇄</button>
-            <span data-result-title-end>{form.end || "目的地"}</span>
-          </strong>
-          <span>火车票查询</span>
-        </div>
-        <ResultSessionActions currentUser={currentUser} isAdmin={isAdmin} urls={urls} />
-      </header>
-
-      <main className="results-page">
-        <form className="result-query-form js-route-form is-filter-collapsed" id="resultQueryForm" method="get" action={urls.results}>
-          <input type="hidden" name="start" defaultValue={form.start} />
-          <input type="hidden" name="end" defaultValue={form.end} />
-          <input type="hidden" name="date" defaultValue={form.date} data-date-input />
-          <input type="hidden" name="max_total_hours" defaultValue={form.max_total_hours} />
-          <input type="hidden" name="limit" defaultValue="40" />
-          <input type="hidden" name="offset" defaultValue="0" data-route-offset-input />
-          <input type="hidden" name="search_id" defaultValue="" data-search-id-input />
-          <input type="hidden" name="start_station_filter_present" defaultValue="1" />
-          <input type="hidden" name="end_station_filter_present" defaultValue="1" />
-
-          <div className="date-strip-shell">
-            <button className="date-nav date-nav-prev" type="button" data-date-scroll="-1" aria-label="查看前面的日期">‹</button>
-            <section className="date-strip" aria-label="选择出行日期">
-              {dates.map((date) => (
-                <button
-                  key={date}
-                  type="button"
-                  className={`date-pill ${form.date === date ? "is-active" : ""}`}
-                  data-date-option={date}
-                >
-                  <em>{weekday(date)}</em>
-                  <span>{date.slice(5)}</span>
-                </button>
-              ))}
-            </section>
-            <button className="date-nav date-nav-next" type="button" data-date-scroll="1" aria-label="查看后面的日期">›</button>
+      <AppHeader currentUser={currentUser} isAdmin={isAdmin} urls={urls} compact />
+      <main className="results-layout">
+        <section className="results-query-bar">
+          <a className="back-button" href={urls.home} title="返回首页" aria-label="返回首页"><ArrowLeft size={19} /></a>
+          <div className="query-heading">
+            <strong>{form.start || "出发地"}<ArrowRight size={18} aria-hidden="true" />{form.end || "目的地"}</strong>
+            <span>{form.date || "选择日期"}</span>
           </div>
+          <SearchForm initialForm={form} dates={dates} currentUser={currentUser} onSubmit={search} mode="results" busy={phase === "searching"} />
+        </section>
 
-          <div className="result-filter-content" data-result-filter-content>
-            <div className="result-advanced-grid">
-              <label>
-                <span>最早出发</span>
-                <input name="earliest" type="hidden" defaultValue={form.earliest} data-earliest-input />
-                <button className="time-trigger" type="button" data-time-open>
-                  <strong data-selected-time-text>{form.earliest}</strong>
-                  <i></i>
-                </button>
-              </label>
-              <label>
-                <span>最大换乘次数</span>
-                <input name="max_transfers" type="number" min="0" max="4" defaultValue={form.max_transfers} />
-              </label>
-              <label>
-                <span>最短换乘等待</span>
-                <input name="min_transfer" type="number" min="0" max="720" defaultValue={form.min_transfer} />
-              </label>
-              <label>
-                <span>最长换乘等待</span>
-                <input name="max_transfer" type="number" min="0" max="1440" defaultValue={form.max_transfer} />
-              </label>
-            </div>
-
-            <div data-station-controls dangerouslySetInnerHTML={{ __html: stationControlsHtml }}></div>
-
-            <section className="result-ai-panel">
-              <label>
-                <span>AI 助手查询</span>
-                <textarea
-                  name="ai_prompt"
-                  rows="3"
-                  placeholder={currentUser ? "例如：到达不晚于20点，只坐动车，不从北京站换乘。" : "登录后可使用 AI 助手筛选路线。"}
-                  disabled={!currentUser}
-                  defaultValue={currentUser ? form.ai_prompt : ""}
-                ></textarea>
-              </label>
-              {!currentUser ? (
-                <p className="form-hint ai-login-hint">未登录时只展示普通查询结果；登录后可使用 AI 助手继续筛选。</p>
-              ) : null}
-              <p className="form-hint" data-time-guard-message hidden></p>
-              <button className="result-ai-submit" type="submit">重新查询</button>
-            </section>
-          </div>
-
-          <div className="result-filter-toggle-row">
-            <button className="result-filter-toggle" type="button" data-result-filter-toggle aria-expanded="false">
-              <span data-result-filter-toggle-text>展开筛选</span>
+        <nav className="date-rail" ref={dateRailRef} aria-label="选择出行日期">
+          {dates.map((date) => (
+            <button className={form.date === date ? "is-active" : ""} type="button" key={date} data-date={date} aria-current={form.date === date ? "date" : undefined} onClick={() => search({ ...form, date })}>
+              <CalendarDays size={15} /><span>{date.slice(5)}</span><em>{weekday(date)}</em>
             </button>
-          </div>
+          ))}
+        </nav>
 
-          <TimePickerLayer />
-        </form>
+        {result ? <StationFilters result={result} form={form} onApply={search} /> : null}
 
-        <div
-          className="result-dynamic"
-          data-result-dynamic
-          data-auto-load-results={autoloadResults ? "1" : "0"}
-          dangerouslySetInnerHTML={{ __html: dynamicHtml }}
-        ></div>
+        <section className={`result-content is-${phase}`}>
+          <header className="result-toolbar" aria-live="polite">
+            <div>
+              <strong>{phase === "searching" ? "正在计算路线" : `${shown.length} 条可购路线`}</strong>
+              <span>{result ? `已生成 ${result.total_found || 0} 组候选方案` : "路线、换乘和实时余票会依次完成"}</span>
+            </div>
+            {result?.applied_filters?.length ? <span className="ai-applied"><Sparkles size={15} />AI 已应用 {result.applied_filters.length} 项偏好</span> : null}
+          </header>
+
+          {phase === "tickets" && scanProgress.total ? (
+            <div className="scan-progress" role="progressbar" aria-label="实时余票核验进度" aria-valuemin="0" aria-valuemax={scanProgress.total} aria-valuenow={scanProgress.done}>
+              <i style={{ width: `${Math.min(100, (scanProgress.done / scanProgress.total) * 100)}%` }}></i>
+            </div>
+          ) : null}
+
+          {ticketError ? <div className="inline-alert"><CircleAlert size={17} /><span>{ticketError}，当前展示时刻表方案，余票以购票时为准。</span></div> : null}
+          {error ? <div className="empty-state is-error"><CircleAlert size={28} /><strong>查询没有完成</strong><span>{error}</span><button type="button" onClick={() => search(form)}><RefreshCw size={16} />重新查询</button></div> : null}
+
+          {(phase === "searching" || phase === "tickets") && !shown.length ? (
+            <div className="loading-state">
+              <LoaderCircle className="spin" size={28} />
+              <strong>{phase === "searching" ? "正在组合可行路线" : "正在核验实时余票"}</strong>
+              <span>{phase === "tickets" && scanProgress.total ? `${scanProgress.done} / ${scanProgress.total} 个乘车方案` : "通常只需要几秒"}</span>
+              <div className="skeleton-list"><i></i><i></i><i></i></div>
+            </div>
+          ) : null}
+
+          {shown.length ? <div className="route-card-list" aria-live="polite">{shown.map((entry, index) => <RouteCard key={entry.key} entry={entry} departDate={result?.depart_date || form.date} index={index} />)}</div> : null}
+
+          {phase === "ready" && !shown.length && !error ? (
+            <div className="empty-state"><TrainFront size={30} /><strong>没有找到全程可购的路线</strong><span>可以放宽换乘次数、等待时间或出发站范围后重试。</span></div>
+          ) : null}
+
+          {shown.length && canLoadMore ? <button className="load-more" type="button" onClick={loadMore} disabled={phase === "tickets"}>{phase === "tickets" ? <><LoaderCircle className="spin" size={17} />正在准备</> : "显示更多路线"}</button> : null}
+        </section>
       </main>
     </>
   );

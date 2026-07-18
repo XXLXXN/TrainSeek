@@ -44,10 +44,8 @@ wsgi.py                   线上 WSGI 入口
 frontend/src/             React 页面、组件和入口
 frontend/vite.config.js   React 构建配置
 templates/react_app.html  Flask 注入 React 启动数据的页面容器
-templates/_*.html         结果列表和路线详情的局部响应模板
 static/react/             Vite 生成的 React 浏览器资源
-static/styles.css         全站样式
-static/trainseek.js       与现有 DOM 协议兼容的查询交互和局部刷新
+static/react-app.css      React 应用的响应式视觉系统
 ```
 
 ## 数据库
@@ -87,7 +85,7 @@ GET /register     注册页
 GET /admin/users  管理员用户页
 ```
 
-结果页采用局部刷新：日期、筛选或出发地/目的地交换后只更新路线结果区域。后端每次先提供 40 组候选路线骨架，浏览器分批核验实时余票，只释放全程每段均有票的路线；首屏显示 10 条，后台准备下一批 10 条，用户点击“展开更多”后追加。路线完整停靠明细在用户点击“详情”后才加载。
+所有页面内容和交互均由 React 管理，Flask 只注入页面启动数据并提供 JSON API。后端每次先提供 40 组候选路线，React 分批核验实时余票，只释放全程每段均有票的路线；首屏显示 10 条，用户点击“显示更多路线”后继续从候选缓存读取。路线完整停靠明细在用户展开卡片后才加载。
 
 ## API
 
@@ -95,7 +93,6 @@ GET /admin/users  管理员用户页
 GET  /api/dates
 GET  /api/stations?q=南京
 GET  /api/search
-GET  /api/search_fragment
 GET  /api/search_more
 POST /api/route_detail
 POST /api/tickets
@@ -189,7 +186,6 @@ TICKET_RATE_LIMIT_PER_MINUTE
 
 ```powershell
 python -m py_compile app.py ai_assistant.py wsgi.py db_index_maintenance.py ticket_service.py
-node --check static\trainseek.js
 npm --prefix frontend test
 npm --prefix frontend run build
 ```

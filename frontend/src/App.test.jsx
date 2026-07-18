@@ -3,209 +3,107 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { App } from "./App.jsx";
+import { RouteCard } from "./components/RouteCard.jsx";
+import { RouteDetail } from "./components/RouteDetail.jsx";
+import { formatPinyin, stationPickerMode } from "./components/StationInput.jsx";
 
-const urls = {
-  home: "/",
-  results: "/results",
-  login: "/login?next=/",
-  register: "/register?next=/",
-  logout: "/logout",
-  adminUsers: "/admin/users"
-};
-
+const urls = { home: "/", results: "/results", login: "/login?next=/", register: "/register?next=/", logout: "/logout", adminUsers: "/admin/users" };
 const form = {
-  start: "上海",
-  end: "北京",
-  date: "2026-07-17",
-  earliest: "08:00",
-  max_transfers: 2,
-  min_transfer: 20,
-  max_transfer: 240,
-  max_total_hours: 48,
-  ai_prompt: ""
+  start: "上海", end: "北京", date: "2026-07-17", earliest: "08:00",
+  max_transfers: 2, min_transfer: 20, max_transfer: 240,
+  max_total_hours: 48, ai_prompt: "", start_station_filter: [], end_station_filter: []
 };
 
 function render(pageBootstrap) {
   return renderToStaticMarkup(<App bootstrap={{ urls, ...pageBootstrap }} />);
 }
 
-function attributeNames(markup, pattern) {
-  return new Set([...markup.matchAll(pattern)].map((match) => match[1]));
-}
-
-function classNames(markup) {
-  const names = new Set();
-  const staticMarkup = markup
-    .replace(/{%[^%]*%}/g, " ")
-    .replace(/{{[^}]*}}/g, " ");
-  for (const match of staticMarkup.matchAll(/class="([^"]+)"/g)) {
-    for (const name of match[1].split(/\s+/)) {
-      if (/^[A-Za-z][A-Za-z0-9_-]*$/.test(name)) {
-        names.add(name);
-      }
-    }
-  }
-  return names;
-}
-
-function expectTemplateHooks(templateName, renderedMarkup, bodyClass = "") {
-  const template = readFileSync(
-    new URL(`../../templates/${templateName}`, import.meta.url),
-    "utf8"
-  );
-  const renderedClasses = classNames(`<body class="${bodyClass}">${renderedMarkup}</body>`);
-  const renderedDataHooks = attributeNames(renderedMarkup, /\s(data-[a-z0-9-]+)/g);
-
-  for (const className of classNames(template)) {
-    expect(renderedClasses, `${templateName} class ${className}`).toContain(className);
-  }
-  for (const dataHook of attributeNames(template, /\s(data-[a-z0-9-]+)/g)) {
-    expect(renderedDataHooks, `${templateName} hook ${dataHook}`).toContain(dataHook);
-  }
-}
-
 describe("TrainSeek React pages", () => {
-  it("keeps the home form content and DOM hooks", () => {
-    const html = render({
-      page: "home",
-      currentUser: null,
-      isAdmin: false,
-      dates: ["2026-07-17"],
-      error: null,
-      form
-    });
-
-    expect(html).toContain("TrainSeek");
-    expect(html).toContain("火车票路线查询");
-    expect(html).toContain('class="home-ticket-form js-route-form"');
-    expect(html).toContain("data-station-picker");
-    expect(html).toContain("未登录也可以查询火车票");
+  it("capitalizes only the first letter of station pinyin", () => {
+    expect(formatPinyin("shanghaihongqiao")).toBe("Shanghaihongqiao");
+    expect(formatPinyin("Beijing")).toBe("Beijing");
+    expect(formatPinyin("")).toBe("");
   });
 
-  it("keeps the results layout and server-rendered fragments", () => {
-    const html = render({
-      page: "results",
-      currentUser: { username: "tester" },
-      isAdmin: false,
-      dates: ["2026-07-17"],
-      form,
-      stationControlsHtml: '<section class="result-summary-controls">站点</section>',
-      dynamicHtml: '<section class="result-loading-shell">正在查询路线</section>',
-      autoloadResults: true
-    });
+  it("opens the city picker for an existing route and switches to station matches while typing", () => {
+    expect(stationPickerMode("focus", "北京")).toBe("cities");
+    expect(stationPickerMode("change", "北京")).toBe("matches");
+    expect(stationPickerMode("change", "")).toBe("cities");
+  });
 
-    expect(html).toContain('id="resultQueryForm"');
+  it("renders the complete React search experience on the home page", () => {
+    const html = render({ page: "home", currentUser: null, isAdmin: false, dates: ["2026-07-17"], error: null, form });
+    expect(html).toContain("TrainSeek");
+    expect(html).toContain("火车票查询");
+    expect(html).not.toContain("直达与同站换乘统一比较");
+    expect(html).not.toContain("home-capabilities");
+    expect(html).toContain('class="search-form"');
+    expect(html).toContain('name="start"');
+    expect(html).toContain('role="combobox"');
+    expect(html).toContain("清空出发地");
+    expect(html).toContain("AI行程助手");
+    expect(html).toContain("登录后可使用自然语言筛选");
+  });
+
+  it("renders a React-owned results loading state without server HTML", () => {
+    const html = render({ page: "results", currentUser: { username: "tester" }, isAdmin: false, dates: ["2026-07-17"], form, error: null, autoloadResults: true });
+    expect(html).toContain('class="search-form is-results is-busy"');
     expect(html).toContain("上海");
     expect(html).toContain("北京");
-    expect(html).toContain("正在查询路线");
-    expect(html).toContain('data-auto-load-results="1"');
+    expect(html).toContain("正在组合可行路线");
+    expect(html).not.toContain("dangerouslySetInnerHTML");
   });
 
-  it("keeps the authentication copy", () => {
-    const html = render({
-      page: "auth",
-      mode: "register",
-      error: null,
-      nextUrl: "/results"
+  it("renders authentication and responsive administration views", () => {
+    const authHtml = render({ page: "auth", mode: "register", error: null, nextUrl: "/results" });
+    expect(authHtml).toContain("创建账号");
+    expect(authHtml).toContain("注册并登录");
+    const loginHtml = render({ page: "auth", mode: "login", error: null, nextUrl: "/results" });
+    expect(loginHtml).not.toContain("继续使用 AI行程助手和账户功能");
+    const adminHtml = render({
+      page: "adminUsers", currentUser: { username: "admin" }, isAdmin: true, message: null,
+      users: [{ id: 1, username: "admin", role: "admin", is_active: true, created_at: "2026-07-15 10:00", last_login_at: null }]
     });
-
-    expect(html).toContain("注册账号");
-    expect(html).toContain("注册并登录");
-    expect(html).toContain("已有账号？");
+    expect(adminHtml).toContain("用户管理");
+    expect(adminHtml).toContain('data-label="账号"');
+    expect(adminHtml).toContain("受保护");
   });
 
-  it("keeps the admin table content", () => {
-    const html = render({
-      page: "adminUsers",
-      message: null,
-      users: [{
-        id: 1,
-        username: "admin",
-        role: "admin",
-        is_active: true,
-        created_at: "2026-07-15 10:00",
-        last_login_at: null,
-        toggle_url: "/admin/users/1/toggle"
-      }]
-    });
-
-    expect(html).toContain("用户管理");
-    expect(html).toContain("密码不会在后台展示");
-    expect(html).toContain("不可禁用");
-  });
-
-  it("preserves every static CSS class and data hook from the full-page templates", () => {
-    const anonymousHome = render({
-      page: "home",
-      currentUser: null,
-      isAdmin: false,
-      dates: ["2026-07-17"],
-      error: "提示",
-      form
-    });
-    const signedInHome = render({
-      page: "home",
-      currentUser: { username: "admin" },
-      isAdmin: true,
-      dates: ["2026-07-17"],
-      error: null,
-      form
-    });
-    expectTemplateHooks("index.html", anonymousHome + signedInHome, "home-body");
-
-    const resultBase = {
-      page: "results",
-      dates: ["2026-07-17"],
-      form,
-      stationControlsHtml: "",
-      dynamicHtml: '<section class="notice">提示</section>',
-      autoloadResults: true
+  it("renders a structured route card with ticket and detail controls", () => {
+    const route = {
+      depart_time_main: "08:00", arrive_time_main: "12:30", total_text: "4小时30分", transfers: 0,
+      transfer_summary: [], detail_payload: { legs: [] },
+      legs: [{ train_code: "G1", train_code_alias_text: "G1", from_station: "上海虹桥", to_station: "北京南" }]
     };
-    const anonymousResults = render({ ...resultBase, currentUser: null, isAdmin: false });
-    const signedInResults = render({
-      ...resultBase,
-      currentUser: { username: "admin" },
-      isAdmin: true
-    });
-    expectTemplateHooks("results.html", anonymousResults + signedInResults, "results-body");
+    const ticket = { total_price_text: "¥553", legs: [] };
+    const html = renderToStaticMarkup(<RouteCard departDate="2026-07-17" entry={{ route, availableVariants: [{ variant: { variant_index: 1 }, ticket }], bestTicket: ticket }} />);
+    expect(html).toContain("全程有票");
+    expect(html).toContain("上海虹桥");
+    expect(html).toContain("北京南");
+    expect(html).toContain("详情");
+    expect(html).toContain("route-overview-button");
+    expect(html).toContain("lucide-arrow-right");
+    expect(html).toContain('aria-expanded="false"');
+  });
 
-    const authPages = render({
-      page: "auth",
-      mode: "login",
-      error: "提示",
-      nextUrl: "/"
-    }) + render({
-      page: "auth",
-      mode: "register",
-      error: null,
-      nextUrl: "/"
-    });
-    expectTemplateHooks("auth.html", authPages);
+  it("keeps stop time and station columns aligned at route endpoints", () => {
+    const html = renderToStaticMarkup(<RouteDetail detail={{
+      stops: [{
+        station_name: "上海虹桥", start_time: "14:00", arrive_time: "14:00",
+        is_first: true, is_route_start: true, leg_color: "#1687ff"
+      }]
+    }} />);
+    expect(html).toContain('class="is-placeholder"');
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain("上车站");
+  });
 
-    const adminPage = render({
-      page: "adminUsers",
-      message: "提示",
-      users: [
-        {
-          id: 1,
-          username: "admin",
-          role: "admin",
-          is_active: true,
-          created_at: null,
-          last_login_at: null,
-          toggle_url: "/admin/users/1/toggle"
-        },
-        {
-          id: 2,
-          username: "user",
-          role: "user",
-          is_active: false,
-          created_at: null,
-          last_login_at: null,
-          toggle_url: "/admin/users/2/toggle"
-        }
-      ]
-    });
-    expectTemplateHooks("admin_users.html", adminPage);
+  it("does not load the legacy interaction script or server fragments", () => {
+    const main = readFileSync(new URL("./main.jsx", import.meta.url), "utf8");
+    const results = readFileSync(new URL("./pages/ResultsPage.jsx", import.meta.url), "utf8");
+    expect(main).not.toContain("trainseek.js");
+    expect(main).not.toContain("loadLegacyInteractions");
+    expect(results).not.toContain("dangerouslySetInnerHTML");
+    expect(results).toContain("/api/search");
   });
 });

@@ -36,28 +36,34 @@ class ReactPageRoutesTest(unittest.TestCase):
         self.assertEqual(bootstrap["dates"], ["2026-07-17"])
         self.assertEqual(bootstrap["form"]["date"], "2026-07-17")
 
-    @patch.object(trainseek, "build_pending_result_shell")
+    def test_hot_cities_prefer_city_station_and_capitalize_pinyin(self):
+        class Cursor:
+            def execute(self, query, params):
+                self.query = query
+                self.params = params
+
+            def fetchall(self):
+                return [
+                    {"city_name": "上海", "station_pinyin": "shanghai"},
+                    {"city_name": "北京", "station_pinyin": "beijing"},
+                ]
+
+        cursor = Cursor()
+        cities = trainseek.get_hot_station_cities(cursor)
+
+        self.assertIn("ROW_NUMBER() OVER", cursor.query)
+        self.assertIn("city_rank = 1", cursor.query)
+        self.assertEqual(cities[0], {"city_name": "北京", "station_pinyin": "Beijing"})
+        self.assertEqual(cities[1], {"city_name": "上海", "station_pinyin": "Shanghai"})
+
     @patch.object(trainseek, "current_user", return_value=None)
     @patch.object(trainseek, "call_internal_tool")
     def test_results_uses_react_shell(
         self,
         call_internal_tool,
         _current_user,
-        build_pending_result_shell,
     ):
         call_internal_tool.return_value = ({"dates": ["2026-07-17"]}, 200)
-        build_pending_result_shell.return_value = {
-            "is_pending": True,
-            "start_station_count": 0,
-            "end_station_count": 0,
-            "selected_start_station_count": 0,
-            "selected_end_station_count": 0,
-            "all_start_stations": [],
-            "all_end_stations": [],
-            "start_stations": [],
-            "end_stations": [],
-        }
-
         html, bootstrap = bootstrap_from(
             self.client.get("/results?start=上海&end=北京&date=2026-07-17")
         )
@@ -65,7 +71,27 @@ class ReactPageRoutesTest(unittest.TestCase):
         self.assertIn('data-react-page="results"', html)
         self.assertEqual(bootstrap["page"], "results")
         self.assertTrue(bootstrap["autoloadResults"])
-        self.assertIn("正在查询路线", bootstrap["dynamicHtml"])
+        self.assertNotIn("dynamicHtml", bootstrap)
+        self.assertNotIn("stationControlsHtml", bootstrap)
+
+    @patch.object(trainseek, "store_search_cache", return_value="search-123")
+    @patch.object(trainseek, "current_user", return_value=None)
+    @patch.object(trainseek, "perform_search")
+    def test_search_api_returns_cached_json_routes(self, perform_search, _current_user, _cache):
+        perform_search.return_value = ({
+            "routes": [{"total_text": "2小时"}],
+            "_all_routes": [{"total_text": "2小时"}],
+            "returned_count": 1,
+            "has_more": False,
+        }, 200)
+
+        response = self.client.get("/api/search?start=上海&end=北京&date=2026-07-17")
+        payload = response.get_json()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(payload["search_id"], "search-123")
+        self.assertEqual(payload["routes"][0]["total_text"], "2小时")
+        self.assertNotIn("_all_routes", payload)
 
     def test_auth_uses_react_shell(self):
         _, bootstrap = bootstrap_from(self.client.get("/register?next=/results"))

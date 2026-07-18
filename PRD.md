@@ -145,10 +145,9 @@ trainseek_manage.users
 ```text
 GET  /api/dates             可用日期
 GET  /api/stations          车站匹配与目录
-GET  /api/search            完整 JSON 路线查询
-GET  /api/search_fragment   局部路线 HTML
-GET  /api/search_more       下一批路线卡片
-POST /api/route_detail      单条路线完整停靠详情
+GET  /api/search            JSON 路线查询并创建候选缓存
+GET  /api/search_more       下一批 JSON 候选路线
+POST /api/route_detail      单条路线 JSON 停靠详情
 POST /api/tickets           可见路线实时余票、票价与可售车次
 POST /api/assistant         AI 规则解析
 ```
@@ -166,7 +165,8 @@ POST /api/assistant         AI 规则解析
 
 ```powershell
 python -m py_compile app.py ai_assistant.py wsgi.py db_index_maintenance.py ticket_service.py
-node --check static\trainseek.js
+npm --prefix frontend test
+npm --prefix frontend run build
 ```
 
 功能检查包括首页、结果页、日期局部刷新、筛选保留、交换站点、可购路线渐进加载、详情懒加载、同车别名、实时票务直达/中转/跨日/故障降级、移动端布局、登录权限和管理员页面。

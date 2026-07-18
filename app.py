@@ -685,11 +685,24 @@ def get_hot_station_cities(cur):
     ]
     cur.execute(
         f"""
-        SELECT DISTINCT
-               regexp_replace(COALESCE(city_name, station_name), '(市|地区|盟|自治州)$', '') AS city_name,
-               COALESCE(station_pinyin, '') AS station_pinyin
-          FROM {STATIONS_TABLE}
-         WHERE regexp_replace(COALESCE(city_name, station_name), '(市|地区|盟|自治州)$', '') = ANY(%s)
+        SELECT city_name, station_pinyin
+          FROM (
+                SELECT regexp_replace(COALESCE(city_name, station_name), '(市|地区|盟|自治州)$', '') AS city_name,
+                       COALESCE(station_pinyin, '') AS station_pinyin,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY regexp_replace(COALESCE(city_name, station_name), '(市|地区|盟|自治州)$', '')
+                           ORDER BY
+                               CASE
+                                   WHEN regexp_replace(station_name, '站$', '') = regexp_replace(COALESCE(city_name, station_name), '(市|地区|盟|自治州)$', '') THEN 0
+                                   ELSE 1
+                               END,
+                               char_length(station_name),
+                               station_index NULLS LAST
+                       ) AS city_rank
+                  FROM {STATIONS_TABLE}
+                 WHERE regexp_replace(COALESCE(city_name, station_name), '(市|地区|盟|自治州)$', '') = ANY(%s)
+               ) ranked
+         WHERE city_rank = 1
          ORDER BY city_name
         """,
         (hot_city_names,),
@@ -701,7 +714,11 @@ def get_hot_station_cities(cur):
         if not city_name or city_name in seen:
             continue
         seen.add(city_name)
-        rows.append({"city_name": city_name, "station_pinyin": row["station_pinyin"]})
+        pinyin = str(row["station_pinyin"] or "").strip()
+        rows.append({
+            "city_name": city_name,
+            "station_pinyin": pinyin[:1].upper() + pinyin[1:] if pinyin else "",
+        })
     rows.sort(key=lambda item: hot_city_names.index(item["city_name"]) if item["city_name"] in hot_city_names else 999)
     return rows
 
@@ -1447,11 +1464,11 @@ def search_routes(
 
 
 def empty_form(dates):
-    latest_date = dates[-1] if dates else ""
+    default_date = dates[0] if dates else ""
     return {
         "start": "",
         "end": "",
-        "date": latest_date,
+        "date": default_date,
         "earliest": "00:00",
         "max_transfers": DEFAULT_MAX_TRANSFERS,
         "min_transfer": DEFAULT_MIN_TRANSFER_MINUTES,
@@ -2040,58 +2057,6 @@ def build_route_search_payload(args, context, search_result, ai_result, diagnost
     return payload
 
 
-def build_pending_result_shell(args, dates):
-    diagnostics = []
-    fallback_context = {
-        "depart_date": args["date"] or (dates[-1] if dates else ""),
-        "all_start_stations": [],
-        "all_end_stations": [],
-        "start_stations": [],
-        "end_stations": [],
-    }
-    try:
-        with schedule_read_connection() as schedule_conn, base_read_connection() as base_conn:
-            with schedule_conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as schedule_cur, \
-                    base_conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as base_cur:
-                context, context_error = load_route_query_context(schedule_cur, base_cur, args, diagnostics)
-                if context_error:
-                    context = fallback_context
-                else:
-                    fallback_context = context
-    except psycopg2.Error:
-        context = fallback_context
-
-    return {
-        "query": args,
-        "form_query": args,
-        "ai_filter_plan": None,
-        "ai_review": None,
-        "applied_filters": [],
-        "unsupported_requirements": [],
-        "conflict_requirements": [],
-        "form_constraint_notes": [],
-        "depart_date": context["depart_date"],
-        "all_start_stations": context.get("all_start_stations", context["start_stations"]),
-        "all_end_stations": context.get("all_end_stations", context["end_stations"]),
-        "start_stations": context["start_stations"],
-        "end_stations": context["end_stations"],
-        "start_station_count": len(context.get("all_start_stations", context["start_stations"])),
-        "end_station_count": len(context.get("all_end_stations", context["end_stations"])),
-        "selected_start_station_count": len(context["start_stations"]),
-        "selected_end_station_count": len(context["end_stations"]),
-        "segment_count": 0,
-        "total_found": 0,
-        "returned_count": 0,
-        "batch_count": 0,
-        "offset": 0,
-        "page_size": args["limit"],
-        "has_more": False,
-        "routes": [],
-        "diagnostics": [],
-        "is_pending": True,
-    }
-
-
 def route_search_tool(args):
     # 完整路线查询工具：
     # 串联“参数校验 -> 上下文加载 -> 候选搜索 -> AI 规则筛选 -> 详情补充 -> 结果组装”。
@@ -2370,13 +2335,6 @@ def render_react_page(page, document_title, body_class="", user=None, next_url=N
         "currentUser": {"username": user["username"]} if user else None,
         "isAdmin": is_admin_user(user),
         "urls": frontend_urls(next_url),
-        "assets": {
-            "legacyJs": (
-                url_for("static", filename="trainseek.js", v="20260718-ui1")
-                if page in ("home", "results")
-                else None
-            ),
-        },
         **data,
     }
     return render_template(
@@ -2389,7 +2347,7 @@ def render_react_page(page, document_title, body_class="", user=None, next_url=N
 
 @app.route("/", methods=["GET"])
 def index():
-    # ??????????????????????????
+    # The home route only injects dates and default form values; React owns the UI.
     error = None
     try:
         date_payload, date_status = call_internal_tool("available_dates")
@@ -2398,7 +2356,7 @@ def index():
         dates = date_payload["dates"]
     except Exception as exc:
         dates = []
-        error = f"????????{exc}"
+        error = f"无法读取可用日期：{exc}"
 
     return render_react_page(
         "home",
@@ -2413,9 +2371,8 @@ def index():
 
 @app.route("/results", methods=["GET"])
 def results():
-    # ???????? GET ????????????????????????
+    # The results route injects query values; React loads all result data as JSON.
     error = None
-    result = None
     user = current_user()
     try:
         date_payload, date_status = call_internal_tool("available_dates")
@@ -2424,7 +2381,7 @@ def results():
         dates = date_payload["dates"]
     except Exception as exc:
         dates = []
-        error = f"????????{exc}"
+        error = f"无法读取可用日期：{exc}"
 
     form = empty_form(dates)
     autoload_results = False
@@ -2432,13 +2389,10 @@ def results():
         form.update(request_args())
         form["ai_allowed"] = bool(user)
         form["offset"] = 0
-        result = build_pending_result_shell(form, dates)
         autoload_results = True
     else:
-        error = "????????????"
+        error = "请先选择出发地和目的地。"
 
-    dynamic_html = render_template("_result_dynamic.html", result=result, error=error)
-    station_controls_html = render_template("_station_match_controls.html", result=result)
     return render_react_page(
         "results",
         APP_TITLE,
@@ -2446,8 +2400,7 @@ def results():
         user=user,
         form=form,
         dates=dates,
-        dynamicHtml=dynamic_html,
-        stationControlsHtml=station_controls_html,
+        error=error,
         autoloadResults=autoload_results,
     )
 
@@ -2594,52 +2547,22 @@ def api_stations():
 
 @app.route("/api/search", methods=["GET"])
 def api_search():
-    # API：路线查询。
-    # 分支：登录用户允许 ai_prompt 生效；未登录用户即使传 ai_prompt 也会被忽略。
-    args = request_args()
-    args["ai_allowed"] = bool(current_user())
-    payload, status = perform_search(args)
-    response = jsonify(public_search_payload(payload))
-    response.status_code = status
-    return attach_server_timing(response, payload)
-
-
-@app.route("/api/search_fragment", methods=["GET"])
-def api_search_fragment():
-    # API: return only the result-list HTML so date switches do not reload the full page.
+    # Cache the complete candidate set so React can page without recomputing it.
     args = request_args()
     args["ai_allowed"] = bool(current_user())
     args["offset"] = 0
     args["prefetch_all"] = True
     payload, status = perform_search(args)
     if status == 200:
-        search_id = store_search_cache(payload)
-        payload["search_id"] = search_id
-        html = render_template("_result_dynamic.html", result=payload, error=None)
-        station_controls_html = render_template("_station_match_controls.html", result=payload)
-        response = jsonify(
-            {
-                "ok": True,
-                "html": html,
-                "station_controls_html": station_controls_html,
-                "returned_count": payload.get("returned_count", 0),
-                "total_found": payload.get("total_found", 0),
-                "raw_route_count": payload.get("raw_route_count", 0),
-                "has_more": payload.get("has_more", False),
-                "search_id": search_id,
-                "depart_date": payload.get("depart_date"),
-                "performance_timings_ms": payload.get("performance_timings_ms", {}),
-            }
-        )
-        return attach_server_timing(response, payload)
-    error = payload.get("error", "search failed")
-    html = render_template("_result_dynamic.html", result=None, error=error)
-    return jsonify({"ok": False, "html": html, "error": error}), status
+        payload["search_id"] = store_search_cache(payload)
+    response = jsonify(public_search_payload(payload))
+    response.status_code = status
+    return attach_server_timing(response, payload)
 
 
 @app.route("/api/search_more", methods=["GET"])
 def api_search_more():
-    # API: return only the next batch of route cards for the "load more" button.
+    # Return cached candidates as JSON; no server-rendered fragments cross the API.
     args = request_args()
     args["ai_allowed"] = bool(current_user())
     search_id = request.values.get("search_id") or ""
@@ -2651,28 +2574,14 @@ def api_search_more():
         search_id = store_search_cache(payload)
         payload["search_id"] = search_id
     if status == 200:
-        cards_html = render_template("_route_cards.html", result=payload)
-        status_html = render_template("_result_status.html", result=payload)
-        footer_html = render_template("_result_pager.html", result=payload)
-        return jsonify(
-            {
-                "ok": True,
-                "html": cards_html,
-                "status_html": status_html,
-                "footer_html": footer_html,
-                "returned_count": payload.get("returned_count", 0),
-                "total_found": payload.get("total_found", 0),
-                "raw_route_count": payload.get("raw_route_count", 0),
-                "has_more": payload.get("has_more", False),
-                "search_id": search_id,
-            }
-        )
+        payload["search_id"] = search_id
+        return jsonify(public_search_payload(payload))
     return jsonify({"ok": False, "error": payload.get("error", "search failed")}), status
 
 
 @app.route("/api/route_detail", methods=["POST"])
 def api_route_detail():
-    # API: lazily build one route detail map when the user expands a route card.
+    # Return structured stop data for an expanded React route card.
     data = request.get_json(silent=True) or {}
     depart_date = str(data.get("depart_date") or "").strip()
     route = data.get("route")
@@ -2687,12 +2596,13 @@ def api_route_detail():
 
     detailed_routes = attach_route_details_tool([route], depart_date)
     detail = detailed_routes[0].get("route_detail") if detailed_routes else None
-    html = render_template(
-        "_route_detail.html",
-        detail=detail,
-        booking_variants=route.get("booking_variants") or [],
+    return jsonify(
+        {
+            "ok": True,
+            "detail": detail,
+            "booking_variants": route.get("booking_variants") or [],
+        }
     )
-    return jsonify({"ok": True, "html": html})
 
 
 @app.route("/api/tickets", methods=["POST"])

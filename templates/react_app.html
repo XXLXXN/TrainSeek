@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ document_title }}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v='20260718-ui1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='react-app.css', v='20260719-stations1') }}">
 </head>
 <body class="{{ body_class }}">
   <div id="root" data-react-page="{{ bootstrap.page }}"></div>
   <script id="trainseek-bootstrap" type="application/json">{{ bootstrap|tojson }}</script>
-  <script type="module" src="{{ url_for('static', filename='react/trainseek-react.js', v='20260718-ui1') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='react/trainseek-react.js', v='20260719-stations1') }}"></script>
 </body>
 </html>
